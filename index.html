@@ -200,9 +200,8 @@ footer .credit { margin-top:.2rem; font-size:.78rem; font-style:italic; }
   <button type="button" class="primary" id="printPdf">Cetak / Simpan PDF (A4)</button>
 </div>
 <dl class="overview"><div><dt>Jumlah kelas</dt><dd id="classTotal"></dd></div><div class="pending-summary"><dt>Belum hantar</dt><dd id="classPending"></dd></div><div class="submitted-summary"><dt>Selesai</dt><dd id="classSubmitted"></dd></div><div><dt>Jumlah murid bagi kelas sudah isi</dt><dd id="schoolTotal"></dd></div></dl>
-<div class="controls class-tools print-hide"><label>Cari kelas<input id="classSearch" type="search" placeholder="Contoh: 4 Sina" autocomplete="off"></label><label><span>Paparan kelas</span><select id="classFilter"><option value="all">Semua kelas</option><option value="pending">Kelas belum isi sahaja</option></select></label></div>
-<p id="noPending" role="status" hidden>Semua kelas sudah mengisi i-Hadir bagi tarikh ini.</p>
-<p id="noMatches" role="status" hidden>Tiada kelas sepadan dengan carian.</p>
+<div class="controls class-tools print-hide"><label>Cari kelas<input id="classSearch" type="search" placeholder="Contoh: 4 Sina" autocomplete="off"></label><label><span>Paparan kelas</span><select id="classFilter"><option value="all">Semua kelas</option><option value="submitted">Selesai isi</option><option value="pending">Belum selesai</option></select></label></div>
+<p id="noMatches" role="status" hidden></p>
 <div class="report-table" id="reportTable" tabindex="0" role="region" aria-label="Jadual status penghantaran kelas">
 <table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Kelas</th><th role="columnheader" scope="col">Bil. murid</th><th role="columnheader" scope="col">Bil. tidak hadir</th><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Kemas kini terakhir</th><th role="columnheader" scope="col">Lampiran Imej</th></tr></thead><tbody role="rowgroup" id="classes"></tbody></table>
 </div>
@@ -647,22 +646,23 @@ function renderHem() {
   const classEntries = Object.entries(groups);
   const submitted = classEntries.filter(([name]) => Boolean(daily[name])).length;
   const pending = classEntries.length - submitted;
-  const pendingOnly = get('classFilter').value === 'pending';
+  const classFilter = get('classFilter').value;
   const terms = get('classSearch').value.toLocaleLowerCase('ms-MY').trim().split(/\s+/).filter(Boolean);
   get('submissionDate').textContent = 'Tindakan penghantaran kelas · '+reportDate.format(new Date(date()+'T12:00:00+08:00'));
   get('classTotal').textContent = classEntries.length;
   get('classSubmitted').textContent = submitted;
   get('classPending').textContent = pending;
-  get('noPending').hidden = !pendingOnly || pending > 0;
 
   const rows = get('classes');
   rows.replaceChildren();
   classEntries.sort(([first],[second]) => Number(Boolean(daily[first])) - Number(Boolean(daily[second])));
   for (const [name, students] of classEntries) {
     const saved = dailyRecord(daily[name],students);
-    if ((pendingOnly && saved) || !terms.every(term => name.toLocaleLowerCase('ms-MY').includes(term))) continue;
+    const status = saved ? 'submitted' : 'pending';
+    if (classFilter !== 'all' && classFilter !== status) continue;
+    if (!terms.every(term => name.toLocaleLowerCase('ms-MY').includes(term))) continue;
     const row = rows.insertRow();
-    row.className = saved ? 'submitted-row' : 'pending-row';
+    row.className = status + '-row';
     const classButton = document.createElement('button');
     classButton.type = 'button';
     classButton.className = 'class-link';
@@ -673,7 +673,7 @@ function renderHem() {
     row.insertCell().textContent = saved?.absent ?? '—';
     const state = row.insertCell();
     state.textContent = saved ? 'Selesai' : 'Belum hantar';
-    state.className = saved ? 'submitted' : 'pending';
+    state.className = status;
     const timeCell = row.insertCell();
     if (saved?.updatedAt) {
       timeCell.textContent = updateTime.format(new Date(saved.updatedAt));
@@ -710,8 +710,19 @@ function renderHem() {
     } else attachment.textContent = '—';
     labelReportRow(row);
   }
-  get('reportTable').hidden = rows.rows.length === 0;
-  get('noMatches').hidden = rows.rows.length > 0 || (pendingOnly && pending === 0);
+  const hasRows = rows.rows.length > 0;
+  get('reportTable').hidden = !hasRows;
+  const noMatches = get('noMatches');
+  noMatches.hidden = hasRows;
+  if (!hasRows) {
+    if (classFilter === 'pending' && pending === 0) {
+      noMatches.textContent = 'Semua kelas sudah mengisi i-Hadir bagi tarikh ini.';
+    } else if (classFilter === 'submitted' && submitted === 0) {
+      noMatches.textContent = 'Tiada kelas selesai mengisi i-Hadir bagi tarikh ini.';
+    } else {
+      noMatches.textContent = 'Tiada kelas sepadan dengan carian.';
+    }
+  }
   const {present,absent} = dayTotals(date());
   get('schoolTotal').textContent = present+absent;
 }
