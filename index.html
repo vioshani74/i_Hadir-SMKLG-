@@ -590,16 +590,26 @@ async function openClassAttendance(selected,name) {
   imageButton.disabled = false;
   picture.hidden = true;
   picture.removeAttribute('src');
-  notice.textContent = 'Memuatkan rekod…';
+  const summary = records[selected]?.[name];
+  const describe = saved => saved.absent ? 'Bilangan murid tidak hadir: '+saved.absent : 'Semua murid hadir.';
+  notice.textContent = summary ? describe(summary) : 'Kelas ini belum menghantar i-Hadir bagi tarikh ini.';
   if (!dialog.open) dialog.showModal();
+  if (!summary) return;
   try {
-    const saved = await rpc('getClassAttendance',selected,name);
-    if (request !== classRequest || !dialog.open) return;
-    if (!saved) {
-      notice.textContent = 'Kelas ini belum menghantar i-Hadir bagi tarikh ini.';
-      return;
+    let saved = summary;
+    // Public class cards already have their complete permitted summary.
+    // Only a record from this device can have more details to fetch.
+    if (summary.absent && summary.revision && !Array.isArray(summary.absences)) {
+      notice.textContent += ' · Memuatkan butiran murid…';
+      saved = await rpc('getClassAttendance',selected,name);
+      if (request !== classRequest || !dialog.open) return;
+      if (!saved) {
+        notice.textContent = 'Rekod kelas tidak dapat ditemui. Tekan Muat Semula untuk menyemak semula.';
+        return;
+      }
+      if (records[selected]?.[name] === summary) records[selected][name] = saved;
     }
-    notice.textContent = saved.absent ? 'Bilangan murid tidak hadir: '+saved.absent : 'Semua murid hadir.';
+    notice.textContent = describe(saved);
     const entries = saved.absences ?? [];
     for (const entry of entries) {
       const row = get('classAbsences').insertRow();
@@ -868,10 +878,7 @@ function switchView(hem) {
   get('hemTab').setAttribute('aria-pressed',hem);
 }
 get('recordTab').onclick = () => switchView(false);
-get('hemTab').onclick = () => {
-  switchView(true);
-  if (!edits && !busy) loadRecords();
-};
+get('hemTab').onclick = () => switchView(true);
 get('classFilter').onchange = renderHem;
 get('classSearch').oninput = renderHem;
 get('period').onchange = renderPeriod;
