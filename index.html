@@ -240,7 +240,7 @@ footer .credit { margin-top:.2rem; font-size:.78rem; font-style:italic; }
 <dialog id="classDialog" aria-labelledby="classTitle">
 <form method="dialog"><button>Tutup</button></form>
 <h2 id="classTitle"></h2><p id="classDate"></p><p id="classNotice" role="status"></p>
-<div id="classDetails" hidden><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Nama murid tidak hadir</th><th role="columnheader" scope="col">Sebab</th></tr></thead><tbody role="rowgroup" id="classAbsences"></tbody></table></div>
+<div id="classDetails" hidden><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Nama murid tidak hadir</th><th id="classReasonHeader" hidden role="columnheader" scope="col">Sebab</th></tr></thead><tbody role="rowgroup" id="classAbsences"></tbody></table></div>
 <button id="classImageButton" hidden>Lihat lampiran imej</button><img id="classImage" alt="Lampiran imej kehadiran kelas" hidden>
 </dialog>
 <dialog id="photoDialog" aria-labelledby="photoTitle"><form method="dialog"><button>Tutup</button></form><h2 id="photoTitle"></h2><img id="dialogImage" alt="Lampiran imej"></dialog>
@@ -596,9 +596,7 @@ async function openClassAttendance(selected,name) {
   if (!summary) return;
   try {
     let saved = summary;
-    // Public class cards already have their complete permitted summary.
-    // Only a record from this device can have more details to fetch.
-    if (summary.absent && summary.revision && !Array.isArray(summary.absences)) {
+    if (summary.absent && !Array.isArray(summary.absences)) {
       notice.textContent += ' · Memuatkan butiran murid…';
       saved = await rpc('getClassAttendance',selected,name);
       if (request !== classRequest || !dialog.open) return;
@@ -610,10 +608,12 @@ async function openClassAttendance(selected,name) {
     }
     notice.textContent = describe(saved);
     const entries = saved.absences ?? [];
+    const showReasons = entries.some(entry => entry.reason !== undefined);
+    get('classReasonHeader').hidden = !showReasons;
     for (const entry of entries) {
       const row = get('classAbsences').insertRow();
       row.insertCell().textContent = entry.name;
-      row.insertCell().textContent = entry.reason || 'Belum dimaklumkan';
+      if (showReasons) row.insertCell().textContent = entry.reason || 'Belum dimaklumkan';
       labelReportRow(row);
     }
     get('classDetails').hidden = entries.length === 0;
