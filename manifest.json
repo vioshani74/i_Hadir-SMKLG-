@@ -1,6 +1,6 @@
 {
-  "name": "i-Hadir · SMK Long Ghafar 2",
-  "short_name": "i-Hadir",
+  "name": "e-Kehadiran · SMK Long Ghafar 2",
+  "short_name": "e-Kehadiran",
   "description": "Sistem Rekod Kehadiran Murid Harian SMK Long Ghafar 2",
   "start_url": "./index.html",
   "display": "standalone",
